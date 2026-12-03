@@ -134,9 +134,10 @@ GameObject:
   - component: {fileID: 242144338}
   - component: {fileID: 242144332}
   - component: {fileID: 242144337}
+  - component: {fileID: 242144339}
   m_Layer: 0
   m_Name: Player
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -324,6 +325,7 @@ MonoBehaviour:
   velocidadMovimiento: 6.5
   direccionMovimiento: 0
   mirandoDerecha: 1
+  gravedadNormal: 3
   velocidadSalto: 12.5
   puedoSaltar: 0
   suelo:
@@ -331,6 +333,7 @@ MonoBehaviour:
     m_Bits: 64
   rangoColision: 0.2
   controlSuelo: {fileID: 1947716392}
+  tiempoBloqueoSaltoPared: 0.2
   controlPared: {fileID: 701864909}
   rangoPared: 0.5
   capaPared:
@@ -386,6 +389,23 @@ CapsuleCollider2D:
   m_Offset: {x: 0, y: -0.28962845}
   m_Size: {x: 1.3, y: 1.7610902}
   m_Direction: 0
+--- !u!114 &242144339
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 242144331}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2c96d1c767d06e47ba4dc4536428be6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VidaJugador
+  vidaMaxima: 3
+  vida: 0
+  escenaDerrota: GameOver
+  tiempoInvulnerable: 1
+  intervaloParpadeo: 0.1
 --- !u!1 &309012924
 GameObject:
   m_ObjectHideFlags: 0
@@ -12091,6 +12111,98 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   CustomBlends: {fileID: 0}
+--- !u!1 &533395203
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 533395206}
+  - component: {fileID: 533395205}
+  - component: {fileID: 533395204}
+  m_Layer: 0
+  m_Name: Meta
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &533395204
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 533395203}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4eda0ea29a6b5f4d9c0c84ff4cd8c2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MetaNivel
+  siguienteEscena: Nivel2
+--- !u!61 &533395205
+BoxCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 533395203}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 1
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Size: {x: 1, y: 1}
+  m_EdgeRadius: 0
+--- !u!4 &533395206
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 533395203}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 65, y: -3.3, z: 0}
+  m_LocalScale: {x: 20, y: 100, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &619394800
 GameObject:
   m_ObjectHideFlags: 0
@@ -12503,6 +12615,8 @@ MonoBehaviour:
   impulsoVertical: 0.5
   tiempoInvulnerable: 0.5
   intervaloParpadeo: 0.08
+  danioAlJugador: 1
+  puntosAlMorir: 100
 --- !u!1 &822119192
 GameObject:
   m_ObjectHideFlags: 0
@@ -13529,3 +13643,4 @@ SceneRoots:
   - {fileID: 1926753955}
   - {fileID: 2142815781}
   - {fileID: 819430323}
+  - {fileID: 533395206}
