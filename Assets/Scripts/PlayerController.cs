@@ -82,6 +82,9 @@ public class PlayerController : MonoBehaviour
 
         // El hitbox de ataque solo debe estar activo durante el golpe
         if (puntoAtaque != null) puntoAtaque.SetActive(false);
+
+        // Por si la escena se recargó en medio de un deslizamiento
+        Physics2D.IgnoreLayerCollision(gameObject.layer, LayerMask.NameToLayer("Enemy"), false);
     }
 
     void Update()
@@ -262,8 +265,13 @@ public class PlayerController : MonoBehaviour
         rb.linearVelocity = new Vector2((mirandoDerecha ? 1f : -1f) * velocidadDash, 0f);
         if (anim != null) anim.SetTrigger("dash");
 
+        // Mientras se desliza atraviesa a los enemigos (y al boss)
+        int capaEnemigo = LayerMask.NameToLayer("Enemy");
+        Physics2D.IgnoreLayerCollision(gameObject.layer, capaEnemigo, true);
+
         yield return new WaitForSeconds(duracionDash);
 
+        Physics2D.IgnoreLayerCollision(gameObject.layer, capaEnemigo, false);
         rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
         rb.gravityScale = gravedadNormal;
         estaHaciendoDash = false;
