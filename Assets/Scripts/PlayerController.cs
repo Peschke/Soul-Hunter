@@ -18,12 +18,20 @@ public class PlayerController : MonoBehaviour
     public float direccionMovimiento;
     public bool mirandoDerecha = true;
 
+    [Header("Gravedad")]
+    public float gravedadNormal = 3f;
+
     [Header("Salto")]
     public float velocidadSalto = 12f;
     public bool puedoSaltar;
     public LayerMask suelo;
     public float rangoColision;
     public Transform controlSuelo;
+
+    [Header("Salto de pared")]
+    [Tooltip("Tiempo en que el input horizontal no puede anular el impulso del salto de pared.")]
+    public float tiempoBloqueoSaltoPared = 0.2f;
+    private float bloqueoHorizontal;
 
     [Header("Detección de Paredes (Wall Slide / Climb)")]
     public Transform controlPared;
@@ -47,8 +55,7 @@ public class PlayerController : MonoBehaviour
     public float duracionDash = 0.2f;
     public float cooldownDash = 1f;
     private bool estaHaciendoDash = false;
-    private float tiempoRestanteDash;
-    private float tiempoUltimoDash;
+    private float tiempoUltimoDash = -999f;
 
     // Inputs (Input System)
     private InputAction movimientoAction;
@@ -72,6 +79,9 @@ public class PlayerController : MonoBehaviour
         dashAction = InputSystem.actions.FindAction("Dash");
         ataqueAction = InputSystem.actions.FindAction("Attack");
         crouchAction = InputSystem.actions.FindAction("Crouch");
+
+        // El hitbox de ataque solo debe estar activo durante el golpe
+        if (puntoAtaque != null) puntoAtaque.SetActive(false);
     }
 
     void Update()
@@ -96,6 +106,14 @@ public class PlayerController : MonoBehaviour
             colliderAgachado.enabled = estaAgachado;
         }
 
+        // Dash
+        if (dashAction != null && dashAction.WasPressedThisFrame()
+            && Time.time >= tiempoUltimoDash + cooldownDash && !estaColgadoBorde)
+        {
+            StartCoroutine(DashRoutine());
+            return;
+        }
+
         // Detección de Borde (Wall Hang)
         bool hayParedEnFrente = estaEnPared;
         bool hayBordeArriba = controlBorde != null && Physics2D.OverlapCircle(controlBorde.position, rangoBorde, capaBorde);
@@ -117,6 +135,12 @@ public class PlayerController : MonoBehaviour
             estaDeslizandoPared = (hayParedEnFrente && !puedoSaltar && rb.linearVelocity.y < 0);
         }
 
+        // Si el ataque fue interrumpido por la pared, se limpia para que no quede trabado
+        if ((estaColgadoBorde || estaDeslizandoPared) && anim != null && anim.GetBool("attack"))
+        {
+            finAtaque();
+        }
+
         // Salto
         if (puedoSaltar && saltarAction != null && saltarAction.WasPerformedThisFrame())
         {
@@ -124,7 +148,7 @@ public class PlayerController : MonoBehaviour
         }
         else if (estaColgadoBorde && saltarAction != null && saltarAction.WasPerformedThisFrame())
         {
-            // Solo permitimos saltar si está colgado de la esquina (Wall Hang), 
+            // Solo permitimos saltar si está colgado de la esquina (Wall Hang),
             // eliminando el salto directo desde el deslizamiento (Wall Slide) para evitar trampa.
             SaltarDesdePared();
         }
@@ -143,7 +167,24 @@ public class PlayerController : MonoBehaviour
     {
         float velocidadActual = estaAgachado ? velocidadMovimiento * 0.5f : velocidadMovimiento;
 
-        rb.linearVelocity = new Vector2(direccionMovimiento * velocidadActual, rb.linearVelocity.y);
+        if (bloqueoHorizontal > 0f)
+        {
+            // Durante el salto de pared se respeta el impulso horizontal
+            bloqueoHorizontal -= Time.fixedDeltaTime;
+        }
+        else
+        {
+            rb.linearVelocity = new Vector2(direccionMovimiento * velocidadActual, rb.linearVelocity.y);
+
+            if (direccionMovimiento > 0 && !mirandoDerecha)
+            {
+                Voltear();
+            }
+            else if (direccionMovimiento < 0 && mirandoDerecha)
+            {
+                Voltear();
+            }
+        }
 
         if (quiereSaltar)
         {
@@ -159,21 +200,12 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            rb.gravityScale = 3f;
+            rb.gravityScale = gravedadNormal;
 
             if (estaDeslizandoPared && rb.linearVelocity.y < 0)
             {
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, -velocidadDeslizamientoPared);
             }
-        }
-
-        if (direccionMovimiento > 0 && !mirandoDerecha)
-        {
-            Voltear();
-        }
-        else if (direccionMovimiento < 0 && mirandoDerecha)
-        {
-            Voltear();
         }
     }
 
@@ -182,8 +214,10 @@ public class PlayerController : MonoBehaviour
     {
         estaSubiendoBorde = true;
         estaColgadoBorde = false;
+        finAtaque();
         rb.gravityScale = 0f;
         rb.linearVelocity = Vector2.zero;
+        ActualizarAnimaciones();
 
         // Desactivamos temporalmente los colisionadores para evitar que choquen contra la esquina al teletransportarse/moverse
         if (colliderDePie) colliderDePie.enabled = false;
@@ -210,17 +244,40 @@ public class PlayerController : MonoBehaviour
         transform.position = puntoFinal;
 
         // Restauramos colisionadores y gravedad
-        rb.gravityScale = 3f;
+        rb.linearVelocity = Vector2.zero;
+        estaAgachado = false;
+        if (colliderDePie) colliderDePie.enabled = true;
+        if (colliderAgachado) colliderAgachado.enabled = false;
+        rb.gravityScale = gravedadNormal;
         estaSubiendoBorde = false;
+    }
+
+    // Corrutina del dash: impulso horizontal sin gravedad durante duracionDash
+    private IEnumerator DashRoutine()
+    {
+        estaHaciendoDash = true;
+        tiempoUltimoDash = Time.time;
+        finAtaque();
+        rb.gravityScale = 0f;
+        rb.linearVelocity = new Vector2((mirandoDerecha ? 1f : -1f) * velocidadDash, 0f);
+        if (anim != null) anim.SetTrigger("dash");
+
+        yield return new WaitForSeconds(duracionDash);
+
+        rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        rb.gravityScale = gravedadNormal;
+        estaHaciendoDash = false;
     }
 
     private void SaltarDesdePared()
     {
         estaColgadoBorde = false;
         float direccionSaltoX = mirandoDerecha ? -1f : 1f;
+        rb.gravityScale = gravedadNormal;
         rb.linearVelocity = new Vector2(direccionSaltoX * velocidadMovimiento, velocidadSalto);
         Voltear();
         quiereSaltar = false;
+        bloqueoHorizontal = tiempoBloqueoSaltoPared;
     }
 
 
@@ -252,21 +309,25 @@ public class PlayerController : MonoBehaviour
 
     private void Atacar()
     {
-        if (ataqueAction.WasPressedThisFrame())
+        if (ataqueAction == null || anim == null) return;
+
+        if (ataqueAction.WasPressedThisFrame() && !anim.GetBool("attack"))
         {
             anim.SetBool("attack", true);
         }
     }
 
+    // Llamado por evento de animación (attack.anim)
     public void Hitbox()
     {
-        puntoAtaque.SetActive(true);
+        if (puntoAtaque != null) puntoAtaque.SetActive(true);
     }
 
+    // Llamado por evento de animación (attack.anim) y al interrumpir el ataque
     public void finAtaque()
     {
-        anim.SetBool("attack", false);
-        puntoAtaque.SetActive(false);
+        if (anim != null) anim.SetBool("attack", false);
+        if (puntoAtaque != null) puntoAtaque.SetActive(false);
     }
 
     private void ActualizarAnimaciones()
