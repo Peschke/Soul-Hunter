@@ -14,7 +14,14 @@ public class EnemyController : MonoBehaviour
     public float tiempoInvulnerable = 0.5f;
     public float intervaloParpadeo = 0.08f;
 
+    [Header("Ataque al jugador")]
+    public int danioAlJugador = 1;
+
+    [Header("Puntaje")]
+    public int puntosAlMorir = 100;
+
     private Rigidbody2D rb;
+    private bool muerto = false;
     private SpriteRenderer sprite;
     private bool invulnerable = false;
 
@@ -61,7 +68,31 @@ public class EnemyController : MonoBehaviour
     private void Morir()
     {
         invulnerable = true;
+        muerto = true;
         sprite.color = Color.white;
+
+        // Puntaje por matar al enemigo
+        if (GameManager.instancia != null)
+        {
+            GameManager.instancia.puntaje = GameManager.instancia.puntaje + puntosAlMorir;
+        }
+
         Destroy(gameObject, 0.3f);
+    }
+
+    // Daño al jugador por contacto. Se usa Stay para que siga dañando
+    // si el jugador se queda pegado (la invulnerabilidad evita golpes seguidos).
+    private void OnCollisionStay2D(Collision2D colision)
+    {
+        if (muerto) return;
+
+        if (colision.collider.CompareTag("Player"))
+        {
+            VidaJugador jugador = colision.collider.GetComponentInParent<VidaJugador>();
+            if (jugador != null)
+            {
+                jugador.RecibirDanio(danioAlJugador);
+            }
+        }
     }
 }
