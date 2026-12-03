@@ -35,8 +35,9 @@ public class EnemyController : MonoBehaviour
     }
     private void Repeler(Vector2 origenGolpe)
     {
-        Vector2 direccion = ((Vector2)transform.position - origenGolpe).normalized;
-        direccion = new Vector2(direccion.x, impulsoVertical);
+        // Lado desde el que llega el golpe (-1 o 1) + componente vertical, normalizado
+        float lado = Mathf.Sign(transform.position.x - origenGolpe.x);
+        Vector2 direccion = new Vector2(lado, impulsoVertical).normalized;
 
         rb.linearVelocity = Vector2.zero;
         rb.AddForce(direccion * fuerzaRepulsion, ForceMode2D.Impulse);

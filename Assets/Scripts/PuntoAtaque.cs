@@ -14,7 +14,12 @@ public class PuntoAtaque : MonoBehaviour
 
             if (enemigo != null)
             {
-                enemigo.RecibirDanio(danio, transform.position);
+                // Se usa la posición del jugador (padre) como origen, para que el
+                // enemigo siempre sea empujado lejos del jugador
+                Vector2 origen = transform.parent != null
+                    ? (Vector2)transform.parent.position
+                    : (Vector2)transform.position;
+                enemigo.RecibirDanio(danio, origen);
             }
         }
     }
