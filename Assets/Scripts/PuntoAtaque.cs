@@ -10,16 +10,23 @@ public class PuntoAtaque : MonoBehaviour
         {
             Debug.Log("Atacando enemigo");
 
-            EnemyController enemigo = collision.GetComponent<EnemyController>();
+            // Se usa la posición del jugador (padre) como origen, para que el
+            // enemigo siempre sea empujado lejos del jugador
+            Vector2 origen = transform.parent != null
+                ? (Vector2)transform.parent.position
+                : (Vector2)transform.position;
 
+            EnemyController enemigo = collision.GetComponent<EnemyController>();
             if (enemigo != null)
             {
-                // Se usa la posición del jugador (padre) como origen, para que el
-                // enemigo siempre sea empujado lejos del jugador
-                Vector2 origen = transform.parent != null
-                    ? (Vector2)transform.parent.position
-                    : (Vector2)transform.position;
                 enemigo.RecibirDanio(danio, origen);
+            }
+
+            // El boss también tiene el tag Enemy, pero usa su propio script
+            BossController boss = collision.GetComponent<BossController>();
+            if (boss != null)
+            {
+                boss.RecibirDanio(danio, origen);
             }
         }
     }
