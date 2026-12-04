@@ -28,6 +28,13 @@ public class PuntoAtaque : MonoBehaviour
             {
                 boss.RecibirDanio(danio, origen);
             }
+
+            // Los esqueletos también usan su propio script
+            EsqueletoController esqueleto = collision.GetComponent<EsqueletoController>();
+            if (esqueleto != null)
+            {
+                esqueleto.RecibirDanio(danio, origen);
+            }
         }
     }
 }
