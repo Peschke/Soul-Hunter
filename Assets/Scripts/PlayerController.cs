@@ -68,6 +68,9 @@ public class PlayerController : MonoBehaviour
 
     //variable ataque
     public GameObject puntoAtaque;
+    [Tooltip("Si el ataque dura más que esto (por ejemplo, porque se perdió el evento finAtaque), se termina solo.")]
+    public float duracionMaximaAtaque = 0.4f;
+    private float tiempoInicioAtaque;
 
     private void Awake()
     {
@@ -100,7 +103,9 @@ public class PlayerController : MonoBehaviour
         direccionMovimiento = inputMove.x;
 
         // Agacharse
-        estaAgachado = (crouchAction != null && crouchAction.IsPressed()) || (inputMove.y < -0.5f && puedoSaltar);
+        bool quiereAgacharse = (crouchAction != null && crouchAction.IsPressed()) || (inputMove.y < -0.5f && puedoSaltar);
+        // Si ya estaba agachado y hay techo encima, no puede pararse
+        estaAgachado = quiereAgacharse || (estaAgachado && HayTechoEncima());
 
         // Control de los Dual Colliders
         if (colliderDePie != null && colliderAgachado != null)
@@ -111,7 +116,7 @@ public class PlayerController : MonoBehaviour
 
         // Dash
         if (dashAction != null && dashAction.WasPressedThisFrame()
-            && Time.time >= tiempoUltimoDash + cooldownDash && !estaColgadoBorde)
+            && Time.time >= tiempoUltimoDash + cooldownDash && !estaColgadoBorde && puedoSaltar) // solo en el suelo
         {
             StartCoroutine(DashRoutine());
             return;
@@ -145,7 +150,8 @@ public class PlayerController : MonoBehaviour
         }
 
         // Salto
-        if (puedoSaltar && saltarAction != null && saltarAction.WasPerformedThisFrame())
+        // (no se puede saltar agachado bajo un techo bajo)
+        if (puedoSaltar && !(estaAgachado && HayTechoEncima()) && saltarAction != null && saltarAction.WasPerformedThisFrame())
         {
             quiereSaltar = true;
         }
@@ -295,6 +301,22 @@ public class PlayerController : MonoBehaviour
         transform.localScale = new Vector2(transform.localScale.x * -1, transform.localScale.y);
     }
 
+    // Revisa si el collider de pie chocaría con el techo al pararse
+    private bool HayTechoEncima()
+    {
+        if (colliderDePie == null) return false;
+
+        Vector2 escala = new Vector2(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
+        Vector2 tamano = Vector2.Scale(colliderDePie.size, escala);
+        Vector2 offset = Vector2.Scale(colliderDePie.offset, escala);
+
+        // Un poco más angosto y despegado del suelo, para que no detecte el piso ni las paredes de al lado
+        Vector2 tamanoRevision = new Vector2(tamano.x * 0.8f, tamano.y * 0.9f);
+        Vector2 centro = (Vector2)transform.position + offset + Vector2.up * (tamano.y * 0.05f);
+
+        return Physics2D.OverlapCapsule(centro, tamanoRevision, colliderDePie.direction, 0f, suelo);
+    }
+
     private void EnSuelo()
     {
         if (controlSuelo == null)
@@ -319,9 +341,25 @@ public class PlayerController : MonoBehaviour
     {
         if (ataqueAction == null || anim == null) return;
 
-        if (ataqueAction.WasPressedThisFrame() && !anim.GetBool("attack"))
+        bool atacando = anim.GetBool("attack");
+
+        // Seguro: si el ataque quedó trabado (no llegó el evento finAtaque), se libera
+        if (atacando && Time.time - tiempoInicioAtaque > duracionMaximaAtaque)
+        {
+            finAtaque();
+            atacando = false;
+        }
+
+        // Solo se puede volver a atacar cuando el Animator ya salió del estado Ataque.
+        // Si no, al spamear el botón el bool vuelve a true antes de salir y el estado queda congelado.
+        AnimatorStateInfo estado = anim.GetCurrentAnimatorStateInfo(0);
+        bool enEstadoAtaque = estado.IsName("Ataque")
+            || (anim.IsInTransition(0) && anim.GetNextAnimatorStateInfo(0).IsName("Ataque"));
+
+        if (ataqueAction.WasPressedThisFrame() && !atacando && !enEstadoAtaque)
         {
             anim.SetBool("attack", true);
+            tiempoInicioAtaque = Time.time;
         }
     }
 
