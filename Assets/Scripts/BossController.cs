@@ -36,8 +36,12 @@ public class BossController : MonoBehaviour
     public GameObject puntoAtaque;
     [Tooltip("Largo del clip 'ataque' (ventana Animation).")]
     public float duracionAtaque = 1.02f;
-    [Tooltip("Segundos que se queda quieto después de atacar.")]
-    public float tiempoDescanso = 2f;
+    [Tooltip("Si el jugador sigue al alcance del golpe, vuelve a atacar tras estos segundos.")]
+    public float cadenciaAtaque = 1f;
+    [Tooltip("Si el jugador está más lejos que el golpe pero a esta distancia o menos, espera.")]
+    public float distanciaEspera = 5f;
+    [Tooltip("Segundos que espera cuando el jugador está a 'distanciaEspera' o menos.")]
+    public float tiempoEspera = 1.5f;
 
     [Header("Muerte")]
     [Tooltip("Largo del clip 'muerte', antes de pasar a la Victoria.")]
@@ -87,8 +91,7 @@ public class BossController : MonoBehaviour
             if (tiempoAtaque <= 0f)
             {
                 atacando = false;
-                descansando = true;
-                tiempoDescansoRestante = tiempoDescanso;
+                ElegirDescanso();
             }
             ActualizarAnimaciones();
             return;
@@ -99,20 +102,20 @@ public class BossController : MonoBehaviour
         {
             direccionMovimiento = 0f;
             tiempoDescansoRestante = tiempoDescansoRestante - Time.deltaTime;
-            if (tiempoDescansoRestante <= 0f)
+
+            // Si el jugador se aleja más de 'distanciaEspera', lo persigue al instante
+            if (tiempoDescansoRestante <= 0f || DistanciaAlJugador() > distanciaEspera)
             {
                 descansando = false;
             }
-            ActualizarAnimaciones();
-            return;
+            else
+            {
+                ActualizarAnimaciones();
+                return;
+            }
         }
 
-        // Distancia horizontal al jugador
-        float distancia = rangoVision + 1f;
-        if (jugador != null)
-        {
-            distancia = Mathf.Abs(jugador.position.x - transform.position.x);
-        }
+        float distancia = DistanciaAlJugador();
 
         if (distancia <= rangoAtaque)
         {
@@ -148,6 +151,35 @@ public class BossController : MonoBehaviour
         if (!repelido)
         {
             rb.linearVelocity = new Vector2(direccionMovimiento, rb.linearVelocity.y);
+        }
+    }
+
+    // Distancia horizontal al jugador (si no hay jugador, "muy lejos")
+    private float DistanciaAlJugador()
+    {
+        if (jugador == null) return rangoVision + 1f;
+        return Mathf.Abs(jugador.position.x - transform.position.x);
+    }
+
+    // Al terminar un golpe, la distancia decide cuánto espera:
+    // al alcance -> cadenciaAtaque, hasta distanciaEspera -> tiempoEspera, más lejos -> nada
+    private void ElegirDescanso()
+    {
+        float distancia = DistanciaAlJugador();
+
+        if (distancia <= rangoAtaque)
+        {
+            descansando = true;
+            tiempoDescansoRestante = cadenciaAtaque;
+        }
+        else if (distancia <= distanciaEspera)
+        {
+            descansando = true;
+            tiempoDescansoRestante = tiempoEspera;
+        }
+        else
+        {
+            descansando = false;   // lo persigue de inmediato
         }
     }
 
