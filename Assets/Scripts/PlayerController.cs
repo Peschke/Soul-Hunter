@@ -50,6 +50,14 @@ public class PlayerController : MonoBehaviour
     [Header("Puntos de destino al subir la repisa")]
     public Vector2 offsetSubida1 = new Vector2(0.2f, 0.5f); // Hacia dónde se mueve al trepar
 
+    [Header("Slide (deslizarse por el suelo)")]
+    public float velocidadSlide = 9f;
+    public float duracionSlide = 0.5f;
+    public float cooldownSlide = 0.6f;
+    private bool estaDeslizandoSuelo = false;
+    private float tiempoUltimoSlide = -999f;
+    private bool agacharPresionadoAntes = false;
+
     [Header("Dash")]
     public float velocidadDash = 15f;
     public float duracionDash = 0.2f;
@@ -71,6 +79,8 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Si el ataque dura más que esto (por ejemplo, porque se perdió el evento finAtaque), se termina solo.")]
     public float duracionMaximaAtaque = 0.4f;
     private float tiempoInicioAtaque;
+    private int pasoCombo = 0;        // 0: sin combo, 1: ataque 1, 2: ataque 2
+    private bool quiereCombo = false; // se presionó atacar durante el ataque 1
 
     private void Awake()
     {
@@ -92,7 +102,7 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        if (estaSubiendoBorde || estaHaciendoDash) return; // Bloquear inputs mientras sube la repisa o hace dash
+        if (estaSubiendoBorde || estaHaciendoDash || estaDeslizandoSuelo) return; // Bloquear inputs mientras sube la repisa, hace roll o slide
 
         EnSuelo();
         DetectarParedes();
@@ -106,6 +116,16 @@ public class PlayerController : MonoBehaviour
         bool quiereAgacharse = (crouchAction != null && crouchAction.IsPressed()) || (inputMove.y < -0.5f && puedoSaltar);
         // Si ya estaba agachado y hay techo encima, no puede pararse
         estaAgachado = quiereAgacharse || (estaAgachado && HayTechoEncima());
+
+        // Slide: agacharse justo en este frame mientras corre por el suelo
+        bool agacharRecien = quiereAgacharse && !agacharPresionadoAntes;
+        agacharPresionadoAntes = quiereAgacharse;
+        if (agacharRecien && puedoSaltar && Mathf.Abs(direccionMovimiento) > 0.5f && !estaColgadoBorde
+            && Time.time >= tiempoUltimoSlide + cooldownSlide && (anim == null || !anim.GetBool("attack")))
+        {
+            StartCoroutine(SlideRoutine());
+            return;
+        }
 
         // Control de los Dual Colliders
         if (colliderDePie != null && colliderAgachado != null)
@@ -167,7 +187,7 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (estaHaciendoDash || estaSubiendoBorde) return;
+        if (estaHaciendoDash || estaSubiendoBorde || estaDeslizandoSuelo) return;
 
         MoverYSaltoFisicas();
     }
@@ -261,6 +281,53 @@ public class PlayerController : MonoBehaviour
         estaSubiendoBorde = false;
     }
 
+    // ¿Se mantiene agachado? (botón de agacharse, flecha abajo o techo bajo encima)
+    private bool SigueAgachado()
+    {
+        Vector2 inputMove = movimientoAction != null ? movimientoAction.ReadValue<Vector2>() : Vector2.zero;
+        bool aprieta = (crouchAction != null && crouchAction.IsPressed()) || inputMove.y < -0.5f;
+        return aprieta || HayTechoEncima();
+    }
+
+    // Corrutina del slide: se desliza por el suelo con el collider bajo, frenando de a poco
+    private IEnumerator SlideRoutine()
+    {
+        estaDeslizandoSuelo = true;
+        tiempoUltimoSlide = Time.time;
+        finAtaque();
+
+        // Collider bajo durante todo el slide (permite pasar por huecos)
+        estaAgachado = true;
+        if (colliderDePie) colliderDePie.enabled = false;
+        if (colliderAgachado) colliderAgachado.enabled = true;
+
+        float dir = mirandoDerecha ? 1f : -1f;
+        if (anim != null) anim.SetTrigger("slide");
+
+        // Mientras se desliza atraviesa a los enemigos (igual que el roll)
+        int capaEnemigo = LayerMask.NameToLayer("Enemy");
+        Physics2D.IgnoreLayerCollision(gameObject.layer, capaEnemigo, true);
+
+        float tiempo = 0f;
+        while (tiempo < duracionSlide)
+        {
+            float frenado = 1f - 0.5f * (tiempo / duracionSlide); // termina a la mitad de la velocidad
+            rb.linearVelocity = new Vector2(dir * velocidadSlide * frenado, rb.linearVelocity.y);
+
+            // Si sigue apretando agacharse (o hay techo), al terminar pasa directo a agachado,
+            // sin pararse ni repetir la animación de agacharse
+            if (anim != null) anim.SetBool("isCrouched", SigueAgachado());
+
+            tiempo += Time.fixedDeltaTime;
+            yield return new WaitForFixedUpdate();
+        }
+
+        Physics2D.IgnoreLayerCollision(gameObject.layer, capaEnemigo, false);
+        rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        estaDeslizandoSuelo = false;
+        // estaAgachado queda en true: en el siguiente frame se para solo si no hay techo encima
+    }
+
     // Corrutina del dash: impulso horizontal sin gravedad durante duracionDash
     private IEnumerator DashRoutine()
     {
@@ -299,6 +366,12 @@ public class PlayerController : MonoBehaviour
     {
         mirandoDerecha = !mirandoDerecha;
         transform.localScale = new Vector2(transform.localScale.x * -1, transform.localScale.y);
+
+        // Animación de giro: solo en el suelo, de pie y sin estar atacando ni haciendo roll
+        if (anim != null && puedoSaltar && !estaAgachado && !estaHaciendoDash && !anim.GetBool("attack"))
+        {
+            anim.SetTrigger("turn");
+        }
     }
 
     // Revisa si el collider de pie chocaría con el techo al pararse
@@ -337,48 +410,86 @@ public class PlayerController : MonoBehaviour
         estaEnPared = Physics2D.OverlapCircle(controlPared.position, rangoPared, capaPared);
     }
 
+    // Ataques:
+    //  - De pie o en el aire: ataque 1. Si se vuelve a presionar mientras dura, encadena el ataque 2 (combo).
+    //  - Agachado: ataque agachado (sin combo).
     private void Atacar()
     {
         if (ataqueAction == null || anim == null) return;
 
         bool atacando = anim.GetBool("attack");
 
-        // Seguro: si el ataque quedó trabado (no llegó el evento finAtaque), se libera
+        // Seguro: si el ataque quedó trabado (no llegó el evento FinGolpe), se libera
         if (atacando && Time.time - tiempoInicioAtaque > duracionMaximaAtaque)
         {
             finAtaque();
             atacando = false;
         }
 
-        // Solo se puede volver a atacar cuando el Animator ya salió del estado Ataque.
+        if (!ataqueAction.WasPressedThisFrame()) return;
+
+        if (atacando)
+        {
+            // Durante el ataque 1, un segundo botonazo deja el combo "en cola"
+            if (pasoCombo == 1) quiereCombo = true;
+            return;
+        }
+
+        // Solo se puede volver a atacar cuando el Animator ya salió de los estados de ataque.
         // Si no, al spamear el botón el bool vuelve a true antes de salir y el estado queda congelado.
         AnimatorStateInfo estado = anim.GetCurrentAnimatorStateInfo(0);
-        bool enEstadoAtaque = estado.IsName("Ataque")
-            || (anim.IsInTransition(0) && anim.GetNextAnimatorStateInfo(0).IsName("Ataque"));
+        bool enEstadoAtaque = estado.IsTag("Ataque")
+            || (anim.IsInTransition(0) && anim.GetNextAnimatorStateInfo(0).IsTag("Ataque"));
+        if (enEstadoAtaque) return;
 
-        if (ataqueAction.WasPressedThisFrame() && !atacando && !enEstadoAtaque)
-        {
-            anim.SetBool("attack", true);
-            tiempoInicioAtaque = Time.time;
-        }
+        anim.SetBool("attack", true);
+        pasoCombo = estaAgachado ? 0 : 1;   // agachado no tiene combo
+        quiereCombo = false;
+        tiempoInicioAtaque = Time.time;
     }
 
-    // Llamado por evento de animación (attack.anim)
+    // Llamado por evento de animación: activa el hitbox en el frame del golpe
     public void Hitbox()
     {
         if (puntoAtaque != null) puntoAtaque.SetActive(true);
     }
 
-    // Llamado por evento de animación (attack.anim) y al interrumpir el ataque
+    // Llamado por evento de animación al final de cada ataque (ataque1, ataque2, ataqueAgachado)
+    public void FinGolpe()
+    {
+        if (pasoCombo == 1 && quiereCombo)
+        {
+            // Encadena el ataque 2: se apaga el hitbox para que el segundo golpe vuelva a pegar
+            quiereCombo = false;
+            pasoCombo = 2;
+            if (puntoAtaque != null) puntoAtaque.SetActive(false);
+            if (anim != null) anim.SetTrigger("combo");
+            tiempoInicioAtaque = Time.time;
+            return;
+        }
+
+        finAtaque();
+    }
+
+    // Termina (o interrumpe) cualquier ataque
     public void finAtaque()
     {
-        if (anim != null) anim.SetBool("attack", false);
+        if (anim != null)
+        {
+            anim.SetBool("attack", false);
+            anim.ResetTrigger("combo");
+        }
         if (puntoAtaque != null) puntoAtaque.SetActive(false);
+        pasoCombo = 0;
+        quiereCombo = false;
     }
 
     private void ActualizarAnimaciones()
     {
         if (anim == null) return;
+
+        // Si ya no está en el suelo (o se agachó), se descarta un giro pendiente
+        if (!puedoSaltar || estaAgachado) anim.ResetTrigger("turn");
 
         anim.SetFloat("speed", Mathf.Abs(direccionMovimiento));
         anim.SetBool("jumping", !puedoSaltar);

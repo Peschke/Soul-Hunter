@@ -12,6 +12,8 @@ public class VidaJugador : MonoBehaviour
 
     [Header("Escenas")]
     public string escenaDerrota = "GameOver";
+    [Tooltip("Segundos que se espera tras morir, para que se vea la animación de muerte.")]
+    public float esperaTrasMorir = 1.5f;
 
     [Header("Parpadeo")]
     public float tiempoInvulnerable = 1f;
@@ -22,6 +24,7 @@ public class VidaJugador : MonoBehaviour
     private SpriteRenderer sprite;
     private Rigidbody2D rb;
     private PlayerController controlador;
+    private Animator anim;
     private Color colorOriginal;
     private bool invulnerable = false;
     private bool muerto = false;
@@ -31,6 +34,7 @@ public class VidaJugador : MonoBehaviour
         sprite = GetComponent<SpriteRenderer>();
         rb = GetComponent<Rigidbody2D>();
         controlador = GetComponent<PlayerController>();
+        anim = GetComponent<Animator>();
         colorOriginal = sprite.color;
         vida = vidaMaxima;
     }
@@ -48,6 +52,10 @@ public class VidaJugador : MonoBehaviour
         }
         else
         {
+            // Animación de golpe (si estaba atacando, el ataque se corta)
+            if (controlador != null) controlador.finAtaque();
+            if (anim != null) anim.SetTrigger("hurt");
+
             StartCoroutine(Parpadear());
         }
     }
@@ -77,11 +85,30 @@ public class VidaJugador : MonoBehaviour
         sprite.color = colorDanio; // queda en rojo mientras muere
 
         // El jugador deja de moverse
-        if (controlador != null) controlador.enabled = false;
+        if (controlador != null)
+        {
+            controlador.finAtaque();
+            controlador.enabled = false;
+            // Si murió colgado de una pared (gravedad en 0), que igual caiga al suelo
+            rb.gravityScale = controlador.gravedadNormal;
+        }
         rb.linearVelocity = Vector2.zero;
 
-        // Espera 1 segundo para que se alcance a ver la muerte
-        Invoke("DespuesDeMorir", 1f);
+        // Animación de muerte. Se apagan los estados de pared y el roll,
+        // porque desde Any State podrían sacarlo de la animación de muerte.
+        if (anim != null)
+        {
+            anim.SetBool("iswallsliding", false);
+            anim.SetBool("iswallhang", false);
+            anim.SetBool("iswallclimbing", false);
+            anim.ResetTrigger("dash");
+            anim.ResetTrigger("hurt");
+            anim.ResetTrigger("slide");
+            anim.SetBool("isDead", true);
+        }
+
+        // Espera para que se alcance a ver la animación de muerte
+        Invoke("DespuesDeMorir", esperaTrasMorir);
     }
 
     private void DespuesDeMorir()
