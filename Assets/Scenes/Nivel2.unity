@@ -13305,7 +13305,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 76b52e7b870b4395978914acbf2de227, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BossController
-  vida: 10
+  vida: 20
   fuerzaRepulsion: 3
   impulsoVertical: 0.3
   tiempoRepulsion: 0.2
@@ -13321,7 +13321,9 @@ MonoBehaviour:
   rangoAtaque: 3
   puntoAtaque: {fileID: 1500000011}
   duracionAtaque: 1.02
-  tiempoDescanso: 2
+  cadenciaAtaque: 1
+  distanciaEspera: 5
+  tiempoEspera: 1.5
   tiempoMuerte: 1.4
   escenaVictoria: Victoria
 --- !u!1 &1500000011
